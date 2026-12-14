@@ -18,9 +18,6 @@
 
 package plugily.projects.murdermystery.events;
 
-import java.util.concurrent.TimeUnit;
-
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.EntityType;
@@ -33,11 +30,9 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.EulerAngle;
 import org.bukkit.util.Vector;
 
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import plugily.projects.minigamesbox.api.user.IUser;
 import plugily.projects.minigamesbox.classic.utils.version.ServerVersion;
 import plugily.projects.minigamesbox.classic.utils.version.VersionUtils;
@@ -143,32 +138,33 @@ public class PluginEvents implements Listener {
         int maxRange = plugin.getConfig().getInt("Sword.Fly.Range", 20);
         double maxHitRange = plugin.getConfig().getDouble("Sword.Fly.Radius", 0.5);
 
-          Bukkit.getAsyncScheduler().runAtFixedRate(plugin, scheduledTask -> {
-          // Hand off to the main thread to safely interact with Bukkit API objects
-          Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
-              VersionUtils.teleport(stand, standStart.add(vec));
-              initialise.add(vec);
-              initialise.getWorld().getNearbyEntities(initialise, maxHitRange, maxHitRange, maxHitRange)
-                  .forEach(entity -> {
-                      if (entity instanceof Player) {
-                          Player victim = (Player) entity;
-                          Arena arena = plugin.getArenaRegistry().getArena(victim);
-                          if (arena == null) {
-                              return;
-                          }
-                          if (!plugin.getUserManager().getUser(victim).isSpectator() && !victim.equals(attacker)) {
-                              killBySword(arena, attackerUser, victim);
-                              scheduledTask.cancel();
-                              stand.remove();
-                          }
-                      }
-                  });
-              if (loc.distance(initialise) > maxRange || initialise.getBlock().getType().isSolid()) {
-                  scheduledTask.cancel();
-                  stand.remove();
-              }
-          });
-      }, 0L, 1L, TimeUnit.MILLISECONDS);
+      stand.getScheduler().runAtFixedRate(plugin, scheduledTask -> {
+        if (!stand.isValid()) {
+          scheduledTask.cancel();
+          return;
+        }
+        VersionUtils.teleport(stand, standStart.add(vec));
+        initialise.add(vec);
+        initialise.getWorld().getNearbyEntities(initialise, maxHitRange, maxHitRange, maxHitRange)
+            .forEach(entity -> {
+                if (entity instanceof Player) {
+                    Player victim = (Player) entity;
+                    Arena arena = plugin.getArenaRegistry().getArena(victim);
+                    if (arena == null) {
+                        return;
+                    }
+                    if (!plugin.getUserManager().getUser(victim).isSpectator() && !victim.equals(attacker)) {
+                        killBySword(arena, attackerUser, victim);
+                        scheduledTask.cancel();
+                        stand.remove();
+                    }
+                }
+            });
+        if (loc.distance(initialise) > maxRange || initialise.getBlock().getType().isSolid()) {
+            scheduledTask.cancel();
+            stand.remove();
+        }
+      }, null, 1L, 1L);
 
   }
 

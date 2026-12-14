@@ -22,7 +22,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -48,7 +47,6 @@ import plugily.projects.murdermystery.arena.states.StartingState;
 import plugily.projects.murdermystery.arena.states.WaitingState;
 
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 
 /**
  * @author Tigerpanzer_02
@@ -67,14 +65,14 @@ public class Arena extends PluginArena {
   private final List<Corpse> corpses = new ArrayList<>();
   private final List<Stand> stands = new ArrayList<>();
   private final List<SpecialBlock> specialBlocks = new ArrayList<>();
-  private List<Location> goldSpawnPoints = new ArrayList<>();
+  private volatile List<Location> goldSpawnPoints = new ArrayList<>();
   private List<Location> playerSpawnPoints = new ArrayList<>();
   private int spawnGoldTimer = 0;
   private int spawnGoldTime = 0;
   private boolean detectiveDead;
   private boolean murdererLocatorReceived;
   private boolean hideChances;
-  private boolean goldVisuals = false;
+  private volatile boolean goldVisuals;
   private final Map<CharacterType, Player> gameCharacters = new EnumMap<>(CharacterType.class);
   private final MapRestorerManager mapRestorerManager;
   private ArmorStandHologram bowHologram;
@@ -174,37 +172,61 @@ public class Arena extends PluginArena {
     this.goldSpawnPoints = goldSpawnPoints;
   }
 
-  private BukkitTask visualTask;
+  private volatile ScheduledTask visualTask;
 
-  public void startGoldVisuals() {
-    if(visualTask != null) {
+  public synchronized void startGoldVisuals() {
+    if (!goldVisuals || (visualTask != null && !visualTask.isCancelled())) {
       return;
     }
-    Bukkit.getAsyncScheduler().runAtFixedRate(plugin, task -> {
-      Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
-          if (!goldVisuals || !plugin.isEnabled() || goldSpawnPoints.isEmpty() || getArenaState() != IArenaState.WAITING_FOR_PLAYERS) {
-              task.cancel();
-              return;
+    visualTask = Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin, task -> {
+      if (task != visualTask) {
+        return;
+      }
+      if (!goldVisuals || !plugin.isEnabled() || getArenaState() != IArenaState.WAITING_FOR_PLAYERS) {
+        stopGoldVisuals(task);
+        return;
+      }
+      if (Bukkit.getOnlinePlayers().isEmpty()) {
+        return;
+      }
+      for (Location point : goldSpawnPoints) {
+        if (point == null || !point.isWorldLoaded()) {
+          continue;
+        }
+        Location location = point.clone().add(0, 0.4, 0);
+        Bukkit.getRegionScheduler().execute(plugin, location, () -> {
+          // A toggle or arena reload may have retired this task during the handoff.
+          if (visualTask == task && !task.isCancelled() && goldVisuals && getArenaState() == IArenaState.WAITING_FOR_PLAYERS) {
+            VersionUtils.sendParticles("REDSTONE", (Set<Player>) null, location, 10);
           }
-          for (Location goldLocations : goldSpawnPoints) {
-              Location goldLocation = goldLocations.clone();
-              goldLocation.add(0, 0.4, 0);
-              Bukkit.getOnlinePlayers().forEach(player ->
-                  VersionUtils.sendParticles("REDSTONE", player, goldLocation, 10)
-              );
-          }
-      });
-  }, 20L, 20L, TimeUnit.MILLISECONDS);
+        });
+      }
+    }, 20L, 20L);
+  }
+
+  private synchronized void stopGoldVisuals(ScheduledTask task) {
+    if (task != null && visualTask == task) {
+      visualTask = null;
+      task.cancel();
+    }
+  }
+
+  @Override
+  public synchronized void cancel() {
+    stopGoldVisuals(visualTask);
+    super.cancel();
   }
 
   public boolean isGoldVisuals() {
     return goldVisuals;
   }
 
-  public void setGoldVisuals(boolean goldVisuals) {
+  public synchronized void setGoldVisuals(boolean goldVisuals) {
     this.goldVisuals = goldVisuals;
-    if(goldVisuals) {
+    if (goldVisuals) {
       startGoldVisuals();
+    } else {
+      stopGoldVisuals(visualTask);
     }
   }
 

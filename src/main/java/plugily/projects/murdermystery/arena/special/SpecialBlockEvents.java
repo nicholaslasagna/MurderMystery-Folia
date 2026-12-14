@@ -18,9 +18,6 @@
 
 package plugily.projects.murdermystery.arena.special;
 
-import java.util.concurrent.TimeUnit;
-
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Item;
 import org.bukkit.event.EventHandler;
@@ -123,8 +120,7 @@ public class SpecialBlockEvents implements Listener {
     VersionUtils.sendParticles("FIREWORKS_SPARK", event.getPlayer(), blockLoc, 10);
     Item item = blockLoc.getWorld().dropItemNaturally(blockLoc.clone().add(0, 1, 0), new ItemStack(Material.POTION, 1));
     item.setPickupDelay(10000);
-    Bukkit.getAsyncScheduler().runDelayed(plugin, task -> 
-        Bukkit.getGlobalRegionScheduler().execute(plugin, item::remove), 20L, TimeUnit.MILLISECONDS);
+    item.getScheduler().runDelayed(plugin, task -> item.remove(), null, 20L);
     user.adjustStatistic("LOCAL_GOLD", -1);
     ItemPosition.removeItem(user, new ItemStack(Material.GOLD_INGOT, 1));
     ItemPosition.setItem(user, ItemPosition.POTION, new ItemBuilder(XMaterial.POTION.parseItem()).name(MysteryPotionRegistry.getRandomPotion().getName()).build());

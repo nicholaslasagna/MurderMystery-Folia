@@ -18,9 +18,6 @@
 
 package plugily.projects.murdermystery.arena;
 
-import java.util.concurrent.TimeUnit;
-
-import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.entity.Arrow;
@@ -407,13 +404,16 @@ public class ArenaEvents extends PluginArenaEvents {
     if(arena.getArenaState() != IArenaState.ENDING && arena.getArenaState() != IArenaState.RESTARTING) {
       arena.addDeathPlayer(player);
     }
-    //we must call it ticks later due to instant respawn bug
-    Bukkit.getAsyncScheduler().runDelayed(plugin, task -> {
-        Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
-            player.spigot().respawn();
-            plugin.getSpecialItemManager().addSpecialItemsOfStage(player, SpecialItem.DisplayStage.SPECTATOR);
-        });
-    }, 5, TimeUnit.MILLISECONDS);
+    // Do not carry delayed respawn work into another arena.
+    player.getScheduler().runDelayed(plugin, task -> {
+      if (plugin.getArenaRegistry().getArena(player) != arena || !user.isSpectator()) {
+        return;
+      }
+      if (player.isDead()) {
+        player.spigot().respawn();
+      }
+      plugin.getSpecialItemManager().addSpecialItemsOfStage(player, SpecialItem.DisplayStage.SPECTATOR);
+    }, null, 5L);
   }
 
   @EventHandler(priority = EventPriority.HIGHEST)

@@ -18,12 +18,9 @@
 
 package plugily.projects.murdermystery;
 
-import java.util.concurrent.TimeUnit;
-
 import org.bukkit.Bukkit;
 import org.jetbrains.annotations.TestOnly;
 
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import plugily.projects.minigamesbox.classic.PluginMain;
 import plugily.projects.minigamesbox.classic.handlers.setup.SetupInventory;
 import plugily.projects.minigamesbox.classic.handlers.setup.categories.PluginSetupCategoryManager;
@@ -75,11 +72,9 @@ public class Main extends PluginMain {
     initializePluginClasses();
 
     if(getConfigPreferences().getOption("HIDE_NAMETAGS")) {
-      Bukkit.getAsyncScheduler().runAtFixedRate(this, scheduledTask -> {
-          Bukkit.getGlobalRegionScheduler().execute(this, () ->
-              Bukkit.getOnlinePlayers().forEach(ArenaUtils::updateNameTagsVisibility)
-          );
-      }, 60L, 140L, TimeUnit.MILLISECONDS);
+      Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, task ->
+          Bukkit.getOnlinePlayers().forEach(player -> player.getScheduler().run(this,
+              ignored -> ArenaUtils.updateNameTagsVisibility(player), null)), 60L, 140L);
     }
 
     getDebugger().debug("Full {0} plugin enabled", getName());
