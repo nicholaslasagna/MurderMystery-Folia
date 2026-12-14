@@ -24,7 +24,7 @@
 
     <groupId>plugily.projects</groupId>
     <artifactId>murdermystery</artifactId>
-    <version>2.1.2-Folia</version>
+    <version>2.1.2-Folia.1</version>
     <name>MurderMystery</name>
 
     <properties>
@@ -78,7 +78,7 @@
         <dependency>
             <groupId>plugily.projects</groupId>
             <artifactId>MiniGamesBox-Classic</artifactId>
-            <version>1.4.0</version>
+            <version>1.4.0-Folia.1</version>
             <scope>compile</scope>
             <optional>true</optional>
         </dependency>

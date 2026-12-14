@@ -18,15 +18,12 @@
 
 package plugily.projects.murdermystery.arena.special.pray;
 
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
 
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import plugily.projects.minigamesbox.api.arena.IArenaState;
 import plugily.projects.minigamesbox.api.user.IUser;
 import plugily.projects.minigamesbox.classic.handlers.language.MessageBuilder;
@@ -41,7 +38,6 @@ import plugily.projects.murdermystery.utils.ItemPosition;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
 
 /**
  * @author Plajer
@@ -125,20 +121,18 @@ public class PrayerRegistry {
 
         break;
       case INCOMING_DEATH:
-      final int[] time = {60};
-
-      Bukkit.getAsyncScheduler().runAtFixedRate(plugin, scheduledTask -> {
-          Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
-              if (arena == null || arena.getArenaState() != IArenaState.IN_GAME || !arena.getPlayersLeft().contains(player)) {
-                  scheduledTask.cancel();
-                  return;
-              }
-              if (time[0]-- == 0) {
-                  player.damage(1000);
-                  scheduledTask.cancel();
-              }
-          });
-      }, 20L, 20L, TimeUnit.MILLISECONDS);
+        final int[] remaining = {60};
+        player.getScheduler().runAtFixedRate(plugin, task -> {
+          if (arena == null || arena.getArenaState() != IArenaState.IN_GAME
+              || !arena.getPlayersLeft().contains(player)) {
+            task.cancel();
+            return;
+          }
+          if (--remaining[0] == 0) {
+            task.cancel();
+            player.damage(1000);
+          }
+        }, null, 20L, 20L);
 
         break;
       case SINGLE_COMPENSATION:
